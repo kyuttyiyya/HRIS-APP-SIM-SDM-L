@@ -6,6 +6,46 @@
 <title>HRIS · Sistem Informasi Manajemen SDM</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<!-- ============================================================
+     Firebase Firestore sebagai backend penyimpanan (pengganti
+     window.storage bawaan Claude Artifact, agar data persisten
+     saat di-deploy mandiri, mis. GitHub Pages).
+     API get/set dipertahankan sama persis seperti window.storage
+     lama supaya loadDB()/saveDB() di bawah tidak perlu diubah.
+     ============================================================ -->
+<script>
+  window.__fbReady = (async () => {
+    const { initializeApp } = await import("https://www.gstatic.com/firebasejs/12.17.1/firebase-app.js");
+    const { getFirestore, doc, getDoc, setDoc } = await import("https://www.gstatic.com/firebasejs/12.17.1/firebase-firestore.js");
+    const firebaseConfig = {
+      apiKey: "AIzaSyDOifYcRA-tXPMSfCyWvPQW7Ug2LxFq_T0",
+      authDomain: "hris-app-sim-sdm.firebaseapp.com",
+      projectId: "hris-app-sim-sdm",
+      storageBucket: "hris-app-sim-sdm.firebasestorage.app",
+      messagingSenderId: "708385461986",
+      appId: "1:708385461986:web:2d5de7f378cc6d9f41f0bb"
+    };
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+    return { doc, getDoc, setDoc, db };
+  })();
+
+  window.storage = {
+    async get(key, shared){
+      const { doc, getDoc, db } = await window.__fbReady;
+      const ref = doc(db, 'hris_kv', key);
+      const snap = await getDoc(ref);
+      if(!snap.exists()) throw new Error('key not found: '+key);
+      return { key, value: snap.data().value, shared: !!shared };
+    },
+    async set(key, value, shared){
+      const { doc, setDoc, db } = await window.__fbReady;
+      const ref = doc(db, 'hris_kv', key);
+      await setDoc(ref, { value, updatedAt: Date.now() });
+      return { key, value, shared: !!shared };
+    }
+  };
+</script>
 <!-- Face Recognition AI (deteksi wajah, landmark, descriptor matching) -->
 <script src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
 <!-- QR generate & scan -->
@@ -4740,7 +4780,7 @@ async function toggleTheme(){
   const cur = document.documentElement.getAttribute('data-theme')==='dark' ? 'dark' : 'light';
   const next = cur==='dark' ? 'light' : 'dark';
   applyTheme(next);
-  try{ await window.storage.set('hris_theme', next, false); }catch(e){}
+  try{ localStorage.setItem('hris_theme', next); }catch(e){}
 }
 function applyTheme(mode){
   if(mode==='dark') document.documentElement.setAttribute('data-theme','dark');
@@ -4749,7 +4789,7 @@ function applyTheme(mode){
   if(btn) btn.textContent = mode==='dark' ? '☀️ Terang' : '🌙 Gelap';
 }
 async function loadTheme(){
-  try{ const res=await window.storage.get('hris_theme', false); applyTheme(res && res.value==='dark' ? 'dark' : 'light'); }
+  try{ const v=localStorage.getItem('hris_theme'); applyTheme(v==='dark' ? 'dark' : 'light'); }
   catch(e){ applyTheme('light'); }
 }
 
